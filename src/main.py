@@ -228,6 +228,14 @@ def run_country(code, client=None):
             all_price_tickers, period="2y",
             on_progress=lambda done, total: log(f"    {done}/{total}"),
         )
+        # Yahoo posts India's daily bars late (often a full session behind); TradingView has the final bar minutes
+        # after the close. Splice the latest completed session in wherever Yahoo is missing it (src/tv_fill.py).
+        if code == "IN":
+            import tv_fill
+            filler = tv_fill.Filler(log=log)
+            for t in list(bulk):
+                bulk[t] = filler.apply(t, bulk[t])
+            log(f"{code}: latest session {filler.session} filled from TradingView for {filler.filled} names")
         for ticker, rows in bulk.items():
             for row in drop_partial(rows)[:config.PRICE_WINDOW_DAYS]:
                 cache_mod.set_value(price_cache, ticker, row["date"], row["close"])

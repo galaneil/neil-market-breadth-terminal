@@ -215,7 +215,7 @@ def main():
     # refresh (local or Actions) may push in the same few minutes, and a
     # rebase on top of a real local commit replays cleanly either way.
     for attempt in range(1, 6):
-        pull = git("pull", "--rebase", "origin", "main")
+        pull = git("pull", "--rebase", "--autostash", "origin", "main")   # local edits must not block the publish (Sep 14 failure)
         if pull.returncode != 0:
             log(f"{country}: pull --rebase failed on attempt {attempt}:\n{pull.stdout}\n{pull.stderr}")
             time.sleep(attempt * 5)
