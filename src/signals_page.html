@@ -448,6 +448,26 @@ body.dragging iframe,body.dragging canvas{pointer-events:none}
 .flags.liq .turn{display:block;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
 .flags.liq .turn span{font-weight:500;font-size:11px;color:var(--dim)}
 .flags.liq small{margin-top:2px}
+
+/* Signals keeps its three columns at every width (the Setups page turns the detail into a drawer under 1080px,
+   which Signals has no way to open); JS sizes the columns so the list and the chart both stay usable. */
+@media (max-width:1080px){
+  .shell.sig .detail{position:static;display:block;width:auto;box-shadow:none;z-index:auto}
+  .shell.sig .dclose{display:none}
+}
+@media (max-width:720px){
+  .shell.sig .rail{display:block}
+  .shell.sig .erow .fc{display:block}
+}
+
+/* detail chart switch: TradingView embed or our signal chart */
+.cswitch{display:flex;align-items:center;gap:4px;margin:10px 0 8px;flex-wrap:wrap}
+.cswitch button{border:1px solid var(--line);background:var(--panel);color:var(--dim);border-radius:7px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.cswitch button.on{background:var(--violet-bg);color:var(--violet);border-color:color-mix(in srgb,var(--violet) 35%,transparent)}
+.cswitch .dim{font-size:11.5px;margin-left:6px}
+.tvbox{height:min(520px,58vh);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.detail:not(.tvmode) .tvbox{display:none}
+.detail.tvmode .ourchart{display:none}
 </style>
 </head>
 <body>
@@ -898,23 +918,42 @@ try { var sv = JSON.parse(localStorage.getItem("signals-view-" + CODE) || "{}");
 (function(){ var g = (tdef(S.type) || {}).segs; if (g && !g.some(function(x){ return x[0] === S.seg; })) S.seg = g[0][0]; })();
 /* Layout the user sets by hand: the rail hidden or shown, the list and detail widths (dragged). */
 var LAY = {}; try { LAY = JSON.parse(localStorage.getItem("signals-layout") || "{}"); } catch (x) {}
+/* Detail chart: TradingView's embedded chart (default) or our own chart with the signal marked. */
+function CMODE(){ return LAY.cmode === "ours" ? "ours" : "tv"; }
+function tvMount(sym){
+  var box = $("tvbox"); if (!box) return;
+  $("detail").classList.toggle("tvmode", CMODE() === "tv");
+  if (CMODE() !== "tv" || box.dataset.sym === sym) return;
+  box.dataset.sym = sym; box.innerHTML = "";
+  var dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  var c = document.createElement("div"); c.className = "tradingview-widget-container"; c.style.height = "100%";
+  var w = document.createElement("div"); w.className = "tradingview-widget-container__widget"; w.style.height = "100%"; c.appendChild(w);
+  var sc = document.createElement("script"); sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; sc.async = true;
+  sc.textContent = JSON.stringify({symbol:(CODE === "IN" ? "BSE:" : "") + sym, interval:"D", autosize:true, theme:dark ? "dark" : "light", style:"1",
+    timezone:CODE === "IN" ? "Asia/Kolkata" : "America/New_York", allow_symbol_change:true, hide_side_toolbar:false, withdateranges:true, save_image:false,
+    studies:[{id:"MAExp@tv-basicstudies", inputs:{length:10}}, {id:"MAExp@tv-basicstudies", inputs:{length:20}}, {id:"MAExp@tv-basicstudies", inputs:{length:50}}, {id:"MAExp@tv-basicstudies", inputs:{length:200}}]});
+  c.appendChild(sc); box.appendChild(c);
+}
+function RM(){ if (LAY.railMin != null) return !!LAY.railMin; var sh = document.querySelector(".shell"); return !!sh && sh.clientWidth > 0 && sh.clientWidth < 1150; }
 function keepLay(){ try { localStorage.setItem("signals-layout", JSON.stringify(LAY)); } catch (x) {} applyLay(); }
 function applyLay(){
   var sh = document.querySelector(".shell"); if (!sh) return;
   // the detail width is kept as a share of the page, so it carries across screens; the list always keeps 440px+
   if (LAY.detW) delete LAY.detW;                        // older pixel setting from before Dec 4
-  var W = sh.clientWidth, rail = LAY.railMin ? 44 : (LAY.railW || 214);
+  var W = sh.clientWidth; if (!W) return;
+  if (sh.classList.contains("railmin") !== RM()){ renderRail(); return; }   // the rail folds itself away on narrow windows
+  var rail = RM() ? 44 : (LAY.railW || 214);
   sh.style.setProperty("--railw", rail + "px");
-  if (LAY.detF && W > 900){
-    var det = Math.max(340, Math.min(W - rail - 440, Math.round(LAY.detF * W)));
-    sh.style.setProperty("--detw", det + "px");
-  } else sh.style.removeProperty("--detw");
+  // the list keeps 420px+, the detail 300px+; past that both shrink together
+  var det = Math.round((LAY.detF || 0.36) * W), room = W - rail;
+  det = room - 420 >= 300 ? Math.max(300, Math.min(room - 420, det)) : Math.round(room * 0.45);
+  sh.style.setProperty("--detw", det + "px");
   placeGrips();
 }
 function placeGrips(){
   var sh = document.querySelector(".shell"), r = $("rail"), d = $("detail"), g1 = $("grip1"), g2 = $("grip2"); if (!sh || !g1) return;
   var b = sh.getBoundingClientRect();
-  g1.style.left = (r.getBoundingClientRect().right - b.left - 3) + "px"; g1.hidden = !!LAY.railMin;
+  g1.style.left = (r.getBoundingClientRect().right - b.left - 3) + "px"; g1.hidden = RM();
   g2.style.left = (d.getBoundingClientRect().left - b.left - 3) + "px";
 }
 function setupGrips(){
@@ -989,12 +1028,12 @@ function newToday(type){ return ROWS[type].filter(function(s){ return passes(s) 
 
 /* ---------- rail ---------- */
 function renderRail(){
-  document.querySelector(".shell").classList.toggle("railmin", !!LAY.railMin);
-  if (LAY.railMin){
+  document.querySelector(".shell").classList.toggle("railmin", RM());
+  if (RM()){
     var m = '<button type="button" class="rtog" data-railtog title="Show signal types and filters" aria-label="Show signal types and filters">»</button>';
     TYPES.forEach(function(t){ var nw = newToday(t.id);
       m += '<button type="button" class="rdot' + (S.type === t.id ? " on" : "") + '" data-type="' + t.id + '" title="' + esc(t.title) + '"><span class="dot" style="background:' + t.color + '"></span>' + (nw ? '<b class="newb">+' + nw + '</b>' : "") + '</button>'; });
-    $("rail").innerHTML = m; setTimeout(placeGrips, 0); return;
+    $("rail").innerHTML = m; setTimeout(applyLay, 0); return;
   }
   var h = '<button type="button" class="rtog" data-railtog title="Hide signal types and filters" aria-label="Hide signal types and filters">«</button><div class="rlbl">Signal type<span>passing / new today</span></div>';
   TYPES.forEach(function(t, i){
@@ -1011,7 +1050,7 @@ function renderRail(){
     h += '<button type="button" class="ritem' + (S.sector === k ? " on" : "") + '" data-sector="' + esc(k) + '"><span class="nm">' + esc(k) + '</span><span class="cnt">' + secs[k] + '</span></button>';
   });
   $("rail").innerHTML = h;
-  setTimeout(placeGrips, 0);
+  setTimeout(applyLay, 0);
 }
 
 /* ---------- list ---------- */
@@ -1153,9 +1192,10 @@ function openDetail(key){
     + '<span class="spacer"></span><button type="button" class="btn" data-star="' + esc(s.sym) + '">' + (STARS[s.sym] ? "★ Watching" : "☆ Watch") + ' <kbd>S</kbd></button>'
     + '<button type="button" class="btn' + (SENT[s.sym] ? " done" : "") + '" data-act="tolog">' + (SENT[s.sym] ? "In Setups \u00b7 open" : "Send to Setups") + ' <kbd>T</kbd></button>'
     + '<a class="ext" href="' + tvUrl(s.sym) + '" target="_blank" rel="noopener">TradingView \u2197</a></div>';
+  h += '<div class="cswitch" role="group" aria-label="Chart"><button type="button" data-cmode="tv"' + (CMODE() === "tv" ? ' class="on"' : "") + '>TradingView</button><button type="button" data-cmode="ours"' + (CMODE() === "ours" ? ' class="on"' : "") + '>Signal chart</button><span class="dim">' + (CMODE() === "tv" ? (CODE === "IN" ? "BSE listing, same stock; your TradingView sign-in and layouts don’t carry into embedded charts" : "your TradingView sign-in and layouts don’t carry into embedded charts") : "marks the signal day and the rule’s levels") + '</span></div><div class="tvbox" id="tvbox"></div><div class="ourchart">';
   h += '<div class="ctl"><div class="tf" id="dtf"><button type="button" data-r="6m" class="on">6M</button><button type="button" data-r="1y">1Y</button><button type="button" data-r="all">All</button></div><span class="dim" style="font-size:12px">Purple arrow: ' + (s.type === "ipo" ? "the listing day. Purple dashes: the post-IPO high." : s.type === "bounce" ? "where the move began. Thick line: the EMA it has respected." : s.type === "highs" ? "the latest new high. Gold dashes: the all-time high." : "the signal day.") + (s.type === "reclaim" || s.type === "short" ? " Navy line: 200 EMA." : "") + '</span></div>';
   h += '<div class="chartwrap"><div class="lwbox" id="d-chart"></div><canvas class="ovl" id="d-ovl"></canvas></div>'
-    + '<div class="legend"><span><i style="border-color:#2962FF"></i>EMA 10</span><span><i style="border-color:#F23645"></i>EMA 20</span><span><i style="border-color:#FF9800"></i>EMA 50</span><span><i style="border-color:#1e3a8a"></i>EMA 200</span><span><i style="border-color:#0ea5e9"></i>volume 30-day avg</span><span class="dim"><kbd>Shift</kbd> drag to measure</span></div>';
+    + '<div class="legend"><span><i style="border-color:#2962FF"></i>EMA 10</span><span><i style="border-color:#F23645"></i>EMA 20</span><span><i style="border-color:#FF9800"></i>EMA 50</span><span><i style="border-color:#1e3a8a"></i>EMA 200</span><span><i style="border-color:#0ea5e9"></i>volume 30-day avg</span><span class="dim"><kbd>Shift</kbd> drag to measure</span></div></div>';
   h += '<div class="sec">Why it is on the list<span class="hint">the numbers the rule checked</span></div><div class="tiles">' + why(s).map(function(f){ return '<div class="tile"><div class="k">' + esc(f[0]) + '</div><div class="v">' + esc(f[1]) + '</div></div>'; }).join("") + '</div>';
   h += '<details class="rule"><summary>The rule for ' + esc(t.title) + '</summary><p>' + esc(t.rule) + '</p></details>';
   if (others.length) h += '<div class="sec">Also firing on<span class="hint">same stock, other signal types</span></div><div class="checks">' + others.map(function(o){ return '<button type="button" class="tag v" data-jump="' + o.id + ":" + esc(s.sym) + '">' + esc(o.title) + '</button>'; }).join("") + '</div>';
@@ -1163,6 +1203,7 @@ function openDetail(key){
   var fv = FB[t.fb + ":" + s.sym + ":" + LAST];
   h += '<div class="sec">Was this a good signal?<span class="hint">saved to your Feedback Log</span></div><div class="row" style="gap:6px"><button type="button" class="btn' + (fv === true ? " done" : "") + '" data-fb="good">Good</button><button type="button" class="btn' + (fv === false ? " bad" : "") + '" data-fb="bad">Bad</button></div>';
   $("detail").innerHTML = h;
+  tvMount(s.sym);
   getPx(s.sym).then(function(P){
     if (S.sel !== key) return;
     var k = s.type === "ipo" ? idxOn(P, s.listed) : s.type === "bounce" ? idxOn(P, s.start) : s.firedDate ? idxOn(P, s.firedDate) : (s.daysAgo != null ? P.n - 1 - s.daysAgo : P.n - 1);
@@ -1200,7 +1241,8 @@ document.addEventListener("click", function(ev){
       .catch(function(e){ if (on) delete STARS[sy]; else STARS[sy] = 1; renderList(); if (S.sel) openDetail(S.sel); toast("Could not update the watchlist: " + e.message); });
     return;
   }
-  if (t.closest("[data-railtog]")){ LAY.railMin = !LAY.railMin; keepLay(); renderRail(); return; }
+  var cm = t.closest("[data-cmode]"); if (cm){ LAY.cmode = cm.dataset.cmode; keepLay(); if (S.sel) openDetail(S.sel); window.dispatchEvent(new Event("resize")); return; }
+  if (t.closest("[data-railtog]")){ LAY.railMin = !RM(); keepLay(); renderRail(); return; }
   var ty = t.closest("[data-type]"); if (ty){ S.type = ty.dataset.type; S.seg = (tdef(S.type).segs || [[""]])[0][0]; S.sector = ""; S.day = "all"; S.sel = null; keepView(); renderAll(); return; }
   var pr = t.closest("[data-preset]"); if (pr){ S.preset = pr.dataset.preset; keepView(); renderAll(); return; }
   var se = t.closest("[data-sector]"); if (se){ S.sector = se.dataset.sector; renderAll(); return; }

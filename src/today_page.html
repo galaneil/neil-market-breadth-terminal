@@ -448,6 +448,26 @@ body.dragging iframe,body.dragging canvas{pointer-events:none}
 .flags.liq .turn{display:block;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
 .flags.liq .turn span{font-weight:500;font-size:11px;color:var(--dim)}
 .flags.liq small{margin-top:2px}
+
+/* Signals keeps its three columns at every width (the Setups page turns the detail into a drawer under 1080px,
+   which Signals has no way to open); JS sizes the columns so the list and the chart both stay usable. */
+@media (max-width:1080px){
+  .shell.sig .detail{position:static;display:block;width:auto;box-shadow:none;z-index:auto}
+  .shell.sig .dclose{display:none}
+}
+@media (max-width:720px){
+  .shell.sig .rail{display:block}
+  .shell.sig .erow .fc{display:block}
+}
+
+/* detail chart switch: TradingView embed or our signal chart */
+.cswitch{display:flex;align-items:center;gap:4px;margin:10px 0 8px;flex-wrap:wrap}
+.cswitch button{border:1px solid var(--line);background:var(--panel);color:var(--dim);border-radius:7px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.cswitch button.on{background:var(--violet-bg);color:var(--violet);border-color:color-mix(in srgb,var(--violet) 35%,transparent)}
+.cswitch .dim{font-size:11.5px;margin-left:6px}
+.tvbox{height:min(520px,58vh);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.detail:not(.tvmode) .tvbox{display:none}
+.detail.tvmode .ourchart{display:none}
 </style>
 </head>
 <body>
