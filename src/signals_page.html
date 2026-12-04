@@ -901,8 +901,14 @@ var LAY = {}; try { LAY = JSON.parse(localStorage.getItem("signals-layout") || "
 function keepLay(){ try { localStorage.setItem("signals-layout", JSON.stringify(LAY)); } catch (x) {} applyLay(); }
 function applyLay(){
   var sh = document.querySelector(".shell"); if (!sh) return;
-  sh.style.setProperty("--railw", (LAY.railMin ? 44 : (LAY.railW || 214)) + "px");
-  if (LAY.detW) sh.style.setProperty("--detw", LAY.detW + "px"); else sh.style.removeProperty("--detw");
+  // the detail width is kept as a share of the page, so it carries across screens; the list always keeps 440px+
+  if (LAY.detW) delete LAY.detW;                        // older pixel setting from before Dec 4
+  var W = sh.clientWidth, rail = LAY.railMin ? 44 : (LAY.railW || 214);
+  sh.style.setProperty("--railw", rail + "px");
+  if (LAY.detF && W > 900){
+    var det = Math.max(340, Math.min(W - rail - 440, Math.round(LAY.detF * W)));
+    sh.style.setProperty("--detw", det + "px");
+  } else sh.style.removeProperty("--detw");
   placeGrips();
 }
 function placeGrips(){
@@ -923,10 +929,10 @@ function setupGrips(){
     });
   }
   drag("grip1", function(x){ LAY.railW = Math.max(150, Math.min(380, Math.round(x))); });
-  drag("grip2", function(x, w){ LAY.detW = Math.max(320, Math.min(w - (LAY.railMin ? 44 : (LAY.railW || 214)) - 360, Math.round(w - x))); });
+  drag("grip2", function(x, w){ LAY.detF = Math.max(0.2, Math.min(0.6, Math.round((w - x) / w * 1000) / 1000)); });
   $("grip1").addEventListener("dblclick", function(){ delete LAY.railW; keepLay(); });
-  $("grip2").addEventListener("dblclick", function(){ delete LAY.detW; keepLay(); window.dispatchEvent(new Event("resize")); });
-  window.addEventListener("resize", placeGrips);
+  $("grip2").addEventListener("dblclick", function(){ delete LAY.detF; keepLay(); window.dispatchEvent(new Event("resize")); });
+  var rz; window.addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(applyLay, 60); placeGrips(); });
   applyLay();
 }
 function keepView(){ try { localStorage.setItem("signals-view-" + CODE, JSON.stringify({type:S.type, preset:S.preset, sort:S.sort, hideExt:S.hideExt})); } catch (x) {} }

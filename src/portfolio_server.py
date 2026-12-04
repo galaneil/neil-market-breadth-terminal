@@ -4686,8 +4686,9 @@ HUB_PAGE = r"""<!doctype html>
   #brand .bn { min-width:0; line-height:1.15; }
   #brand .bn b { display:block; font-size:14.5px; font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
   #brand .bn small { display:block; font-size:11.5px; color:var(--dim); white-space:nowrap; margin-top:2px; }
-  #sb-toggle { margin-left:auto; flex:none; border:0; background:transparent; color:var(--dim); cursor:pointer;
-    padding:5px; border-radius:7px; display:flex; }
+  #brand { position:relative; }
+  #sb-toggle { position:absolute; right:8px; bottom:9px; border:0; background:transparent; color:var(--dim); cursor:pointer;
+    padding:3px; border-radius:6px; display:flex; }
   #sb-toggle:hover { color:var(--text); background:var(--bg); }
   /* Collapsed sidebar: an icon rail. Choice kept in localStorage "nts-sidebar-min". */
   body.sb-min #sidebar { width:58px; overflow-x:hidden; }
@@ -4695,7 +4696,7 @@ HUB_PAGE = r"""<!doctype html>
   body.sb-min #brand .bn, body.sb-min #theme-switch, body.sb-min .group-label .label-text,
   body.sb-min .group-label .label-chevron, body.sb-min nav a .nav-label, body.sb-min .pin-btn,
   body.sb-min .nav-badge, body.sb-min .sub-nav { display:none !important; }
-  body.sb-min #sb-toggle { margin:0; transform:scaleX(-1); }
+  body.sb-min #sb-toggle { position:static; margin:0; transform:scaleX(-1); }
   body.sb-min #country-switch { flex-direction:column; padding:0 7px 8px; }
   body.sb-min #country-switch button { padding:4px 0; font-size:10.5px; }
   body.sb-min .group-label { padding:10px 0 4px; justify-content:center; }
