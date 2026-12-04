@@ -178,6 +178,10 @@ def main():
         log("usage: run_daily_refresh.py US|IN")
         sys.exit(2)
     country = sys.argv[1].upper()
+    if os.name == "nt":
+        # keep the laptop from idling to sleep mid-run (Dec 3's runs died when it slept); released when this process exits
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
     data_subdir = "data/us/" if country == "US" else "data/in/"
 
     log(f"{country}: starting pipeline")

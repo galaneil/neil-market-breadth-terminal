@@ -4686,6 +4686,21 @@ HUB_PAGE = r"""<!doctype html>
   #brand .bn { min-width:0; line-height:1.15; }
   #brand .bn b { display:block; font-size:14.5px; font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
   #brand .bn small { display:block; font-size:11.5px; color:var(--dim); white-space:nowrap; margin-top:2px; }
+  #sb-toggle { margin-left:auto; flex:none; border:0; background:transparent; color:var(--dim); cursor:pointer;
+    padding:5px; border-radius:7px; display:flex; }
+  #sb-toggle:hover { color:var(--text); background:var(--bg); }
+  /* Collapsed sidebar: an icon rail. Choice kept in localStorage "nts-sidebar-min". */
+  body.sb-min #sidebar { width:58px; overflow-x:hidden; }
+  body.sb-min #brand { flex-direction:column; padding:12px 0 8px; gap:8px; }
+  body.sb-min #brand .bn, body.sb-min #theme-switch, body.sb-min .group-label .label-text,
+  body.sb-min .group-label .label-chevron, body.sb-min nav a .nav-label, body.sb-min .pin-btn,
+  body.sb-min .nav-badge, body.sb-min .sub-nav { display:none !important; }
+  body.sb-min #sb-toggle { margin:0; transform:scaleX(-1); }
+  body.sb-min #country-switch { flex-direction:column; padding:0 7px 8px; }
+  body.sb-min #country-switch button { padding:4px 0; font-size:10.5px; }
+  body.sb-min .group-label { padding:10px 0 4px; justify-content:center; }
+  body.sb-min .group-label::before { left:10px; right:10px; }
+  body.sb-min nav a { justify-content:center; padding:8px 0; }
   #theme-switch { display:flex; gap:2px; margin:0 12px 12px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
   #theme-switch button { flex:1; border:0; background:transparent; color:var(--dim); border-radius:6px; padding:4px 0;
     font:500 11.5px "IBM Plex Sans",sans-serif; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; }
@@ -4829,7 +4844,7 @@ HUB_PAGE = r"""<!doctype html>
 </style></head><body>
 
 <div id="sidebar">
-  <div id="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--tile)"/><path d="M8 25 V13 L18 23 V12" fill="none" stroke="var(--tile-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="25" y1="4.5" x2="25" y2="20" stroke="#FAC775" stroke-width="1.3" stroke-linecap="round"/><rect x="22.5" y="7.5" width="5" height="9.5" rx="1" fill="#EF9F27"/></svg><div class="bn"><b>Neil&rsquo;s Trading System</b><small id="greet"></small></div></div>
+  <div id="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--tile)"/><path d="M8 25 V13 L18 23 V12" fill="none" stroke="var(--tile-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="25" y1="4.5" x2="25" y2="20" stroke="#FAC775" stroke-width="1.3" stroke-linecap="round"/><rect x="22.5" y="7.5" width="5" height="9.5" rx="1" fill="#EF9F27"/></svg><div class="bn"><b>Neil&rsquo;s Trading System</b><small id="greet"></small></div><button type="button" id="sb-toggle" title="Collapse the sidebar" aria-label="Collapse the sidebar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="M15.5 10l-2 2 2 2"/></svg></button></div>
   <div id="country-switch"></div>
   <div id="theme-switch" role="group" aria-label="Light or dark">
     <button type="button" data-th="light" title="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>Light</button><button type="button" data-th="dark" title="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Dark</button><button type="button" data-th="" title="Follow Windows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Auto</button>
@@ -5306,6 +5321,19 @@ showTab(true);
     else document.documentElement.removeAttribute("data-theme");
     document.querySelectorAll("#theme-switch button").forEach(b => b.classList.toggle("on", b.dataset.th === (t || "")));
   };
+  (function(){
+    const b = document.getElementById("sb-toggle");
+    const set = on => {
+      document.body.classList.toggle("sb-min", on);
+      b.title = on ? "Expand the sidebar" : "Collapse the sidebar"; b.setAttribute("aria-label", b.title);
+      if (on) document.querySelectorAll("#sidebar nav a").forEach(a => { if (!a.title) a.title = (a.querySelector(".nav-label") || a).textContent.trim(); });
+      try { localStorage.setItem("nts-sidebar-min", on ? "1" : ""); } catch (e) {}
+    };
+    let min = false; try { min = localStorage.getItem("nts-sidebar-min") === "1"; } catch (e) {}
+    set(min); setTimeout(() => set(document.body.classList.contains("sb-min")), 1500);   // titles for rows built later
+    b.addEventListener("click", () => set(!document.body.classList.contains("sb-min")));
+    window.addEventListener("message", e => { if (e.data === "nts-toggle-sidebar") b.click(); });
+  })();
   let cur = ""; try { cur = localStorage.getItem("nts-theme") || ""; } catch (e) {}
   apply(cur);
   document.getElementById("theme-switch").addEventListener("click", e => {

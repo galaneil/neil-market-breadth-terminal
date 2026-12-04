@@ -423,6 +423,31 @@ canvas.spark.wide{width:100%;height:46px}
 .srow{grid-template-columns:20px minmax(120px,1fr) minmax(112px,.8fr) 120px minmax(150px,1.25fr) minmax(96px,auto);gap:10px;padding-left:10px;padding-right:10px}
 .srow canvas.spark{width:120px}
 @media (max-width:1500px){.srow{grid-template-columns:20px minmax(120px,1fr) minmax(108px,.8fr) minmax(150px,1.3fr) minmax(96px,auto)}.srow canvas.spark{display:none}}
+.ipostrip{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 13px;margin:0 0 10px}
+.ipostrip .k{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+.ipostrip small{font-size:11.5px}
+.ipostrip canvas{width:200px;height:40px}
+.ipostrip .ic{display:flex;flex-direction:column}
+.ipostrip .ic small{color:var(--dim)}
+.ipostrip .ic b{font-size:14px}
+
+/* Signals: resizable columns, a collapsible rail, liquidity first in each row (Dec 4) */
+.shell.sig{grid-template-columns:var(--railw,214px) minmax(0,1fr) var(--detw,minmax(400px,36%));position:relative}
+.grip{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:5}
+.grip:hover,body.dragging .grip{background:color-mix(in srgb,var(--violet) 22%,transparent)}
+body.dragging{cursor:col-resize;user-select:none}
+body.dragging iframe,body.dragging canvas{pointer-events:none}
+.rtog{display:block;margin:0 0 4px auto;border:1px solid var(--line);background:var(--bg);color:var(--dim);border-radius:7px;width:26px;height:24px;line-height:1;font-size:14px;cursor:pointer}
+.rtog:hover{color:var(--ink)}
+.shell.railmin .rail{padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.shell.railmin .rtog{margin:0 0 6px}
+.rdot{border:1px solid transparent;background:transparent;border-radius:8px;width:30px;min-height:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:3px 0}
+.rdot .dot{width:9px;height:9px;border-radius:50%;margin:0}
+.rdot .newb{font-size:9.5px}
+.rdot:hover{background:var(--bg)} .rdot.on{background:var(--violet-bg);border-color:color-mix(in srgb,var(--violet) 30%,transparent)}
+.flags.liq .turn{display:block;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.flags.liq .turn span{font-weight:500;font-size:11px;color:var(--dim)}
+.flags.liq small{margin-top:2px}
 </style>
 </head>
 <body>
@@ -462,7 +487,7 @@ var PX_PREFIX = CODE === "IN" ? "/docs/in/tickers/" : "/docs/tickers/";
 /* Money in the market's own currency: $ with K/M/B, or rupees in crore (1 Cr = 10M). */
 function money(v){
   if (v == null || isNaN(v)) return "—"; var a = Math.abs(v), sg = v < 0 ? "−" : "";
-  if (CODE === "IN") return sg + "₹" + (a >= 1e7 ? (a / 1e7 >= 100 ? (a / 1e7).toFixed(0) : (a / 1e7).toFixed(1)) + " Cr" : (a / 1e5).toFixed(1) + " L");
+  if (CODE === "IN"){ var cr = a / 1e7; return sg + "₹" + (cr >= 1000 ? (cr / 1000).toFixed(cr >= 1e5 ? 0 : 1) + "k Cr" : cr >= 1 ? (cr >= 100 ? cr.toFixed(0) : cr.toFixed(1)) + " Cr" : (a / 1e5).toFixed(1) + " L"); }
   return sg + "$" + (a >= 1e9 ? (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? (a / 1e6).toFixed(1) + "M" : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "K" : a.toFixed(0));
 }
 function post(url, body){ return fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(function(r){ return r.json().then(function(j){ if (!r.ok || (j && j.error)) throw new Error((j && j.error) || r.status); return j; }); }); }

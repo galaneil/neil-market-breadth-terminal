@@ -430,6 +430,24 @@ canvas.spark.wide{width:100%;height:46px}
 .ipostrip .ic{display:flex;flex-direction:column}
 .ipostrip .ic small{color:var(--dim)}
 .ipostrip .ic b{font-size:14px}
+
+/* Signals: resizable columns, a collapsible rail, liquidity first in each row (Dec 4) */
+.shell.sig{grid-template-columns:var(--railw,214px) minmax(0,1fr) var(--detw,minmax(400px,36%));position:relative}
+.grip{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:5}
+.grip:hover,body.dragging .grip{background:color-mix(in srgb,var(--violet) 22%,transparent)}
+body.dragging{cursor:col-resize;user-select:none}
+body.dragging iframe,body.dragging canvas{pointer-events:none}
+.rtog{display:block;margin:0 0 4px auto;border:1px solid var(--line);background:var(--bg);color:var(--dim);border-radius:7px;width:26px;height:24px;line-height:1;font-size:14px;cursor:pointer}
+.rtog:hover{color:var(--ink)}
+.shell.railmin .rail{padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.shell.railmin .rtog{margin:0 0 6px}
+.rdot{border:1px solid transparent;background:transparent;border-radius:8px;width:30px;min-height:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:3px 0}
+.rdot .dot{width:9px;height:9px;border-radius:50%;margin:0}
+.rdot .newb{font-size:9.5px}
+.rdot:hover{background:var(--bg)} .rdot.on{background:var(--violet-bg);border-color:color-mix(in srgb,var(--violet) 30%,transparent)}
+.flags.liq .turn{display:block;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.flags.liq .turn span{font-weight:500;font-size:11px;color:var(--dim)}
+.flags.liq small{margin-top:2px}
 </style>
 </head>
 <body>
@@ -472,7 +490,7 @@ var PX_PREFIX = CODE === "IN" ? "/docs/in/tickers/" : "/docs/tickers/";
 /* Money in the market's own currency: $ with K/M/B, or rupees in crore (1 Cr = 10M). */
 function money(v){
   if (v == null || isNaN(v)) return "—"; var a = Math.abs(v), sg = v < 0 ? "−" : "";
-  if (CODE === "IN") return sg + "₹" + (a >= 1e7 ? (a / 1e7 >= 100 ? (a / 1e7).toFixed(0) : (a / 1e7).toFixed(1)) + " Cr" : (a / 1e5).toFixed(1) + " L");
+  if (CODE === "IN"){ var cr = a / 1e7; return sg + "₹" + (cr >= 1000 ? (cr / 1000).toFixed(cr >= 1e5 ? 0 : 1) + "k Cr" : cr >= 1 ? (cr >= 100 ? cr.toFixed(0) : cr.toFixed(1)) + " Cr" : (a / 1e5).toFixed(1) + " L"); }
   return sg + "$" + (a >= 1e9 ? (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? (a / 1e6).toFixed(1) + "M" : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "K" : a.toFixed(0));
 }
 function post(url, body){ return fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(function(r){ return r.json().then(function(j){ if (!r.ok || (j && j.error)) throw new Error((j && j.error) || r.status); return j; }); }); }
@@ -878,6 +896,39 @@ var S = {type:"highs", seg:"ath", day:"all", preset:"liquid", sector:"", q:"", s
 var STARS = {}, SENT = {}, FB = {}, IPO_INDEX = [];
 try { var sv = JSON.parse(localStorage.getItem("signals-view-" + CODE) || "{}"); if (sv.type) S.type = sv.type; if (sv.preset && PRESETS[sv.preset]) S.preset = sv.preset; if (sv.sort) S.sort = sv.sort; if (sv.hideExt != null) S.hideExt = sv.hideExt; } catch (x) {}
 (function(){ var g = (tdef(S.type) || {}).segs; if (g && !g.some(function(x){ return x[0] === S.seg; })) S.seg = g[0][0]; })();
+/* Layout the user sets by hand: the rail hidden or shown, the list and detail widths (dragged). */
+var LAY = {}; try { LAY = JSON.parse(localStorage.getItem("signals-layout") || "{}"); } catch (x) {}
+function keepLay(){ try { localStorage.setItem("signals-layout", JSON.stringify(LAY)); } catch (x) {} applyLay(); }
+function applyLay(){
+  var sh = document.querySelector(".shell"); if (!sh) return;
+  sh.style.setProperty("--railw", (LAY.railMin ? 44 : (LAY.railW || 214)) + "px");
+  if (LAY.detW) sh.style.setProperty("--detw", LAY.detW + "px"); else sh.style.removeProperty("--detw");
+  placeGrips();
+}
+function placeGrips(){
+  var sh = document.querySelector(".shell"), r = $("rail"), d = $("detail"), g1 = $("grip1"), g2 = $("grip2"); if (!sh || !g1) return;
+  var b = sh.getBoundingClientRect();
+  g1.style.left = (r.getBoundingClientRect().right - b.left - 3) + "px"; g1.hidden = !!LAY.railMin;
+  g2.style.left = (d.getBoundingClientRect().left - b.left - 3) + "px";
+}
+function setupGrips(){
+  var sh = document.querySelector(".shell");
+  sh.insertAdjacentHTML("beforeend", '<div class="grip" id="grip1" title="Drag to resize"></div><div class="grip" id="grip2" title="Drag to resize; double-click to reset"></div>');
+  function drag(id, fn){
+    $(id).addEventListener("mousedown", function(e){
+      e.preventDefault(); document.body.classList.add("dragging");
+      function mv(ev){ var b = sh.getBoundingClientRect(); fn(ev.clientX - b.left, b.width); applyLay(); }
+      function up(){ document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); document.body.classList.remove("dragging"); keepLay(); window.dispatchEvent(new Event("resize")); }
+      document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+    });
+  }
+  drag("grip1", function(x){ LAY.railW = Math.max(150, Math.min(380, Math.round(x))); });
+  drag("grip2", function(x, w){ LAY.detW = Math.max(320, Math.min(w - (LAY.railMin ? 44 : (LAY.railW || 214)) - 360, Math.round(w - x))); });
+  $("grip1").addEventListener("dblclick", function(){ delete LAY.railW; keepLay(); });
+  $("grip2").addEventListener("dblclick", function(){ delete LAY.detW; keepLay(); window.dispatchEvent(new Event("resize")); });
+  window.addEventListener("resize", placeGrips);
+  applyLay();
+}
 function keepView(){ try { localStorage.setItem("signals-view-" + CODE, JSON.stringify({type:S.type, preset:S.preset, sort:S.sort, hideExt:S.hideExt})); } catch (x) {} }
 
 function load(){
@@ -932,7 +983,14 @@ function newToday(type){ return ROWS[type].filter(function(s){ return passes(s) 
 
 /* ---------- rail ---------- */
 function renderRail(){
-  var h = '<div class="rlbl">Signal type<span>passing / new today</span></div>';
+  document.querySelector(".shell").classList.toggle("railmin", !!LAY.railMin);
+  if (LAY.railMin){
+    var m = '<button type="button" class="rtog" data-railtog title="Show signal types and filters" aria-label="Show signal types and filters">»</button>';
+    TYPES.forEach(function(t){ var nw = newToday(t.id);
+      m += '<button type="button" class="rdot' + (S.type === t.id ? " on" : "") + '" data-type="' + t.id + '" title="' + esc(t.title) + '"><span class="dot" style="background:' + t.color + '"></span>' + (nw ? '<b class="newb">+' + nw + '</b>' : "") + '</button>'; });
+    $("rail").innerHTML = m; setTimeout(placeGrips, 0); return;
+  }
+  var h = '<button type="button" class="rtog" data-railtog title="Hide signal types and filters" aria-label="Hide signal types and filters">«</button><div class="rlbl">Signal type<span>passing / new today</span></div>';
   TYPES.forEach(function(t, i){
     var n = ROWS[t.id].filter(passes).length, nw = newToday(t.id);
     h += '<button type="button" class="ritem' + (S.type === t.id ? " on" : "") + '" data-type="' + t.id + '"><span class="nm"><span class="dot" style="background:' + t.color + '"></span>' + esc(t.title) + '</span><span class="cnt">' + n + (nw ? ' <b class="newb">+' + nw + '</b>' : "") + '</span><span class="sub"><kbd>' + (i + 1) + '</kbd>' + (t.side === "short" ? " short side" : "") + '</span></button>';
@@ -947,6 +1005,7 @@ function renderRail(){
     h += '<button type="button" class="ritem' + (S.sector === k ? " on" : "") + '" data-sector="' + esc(k) + '"><span class="nm">' + esc(k) + '</span><span class="cnt">' + secs[k] + '</span></button>';
   });
   $("rail").innerHTML = h;
+  setTimeout(placeGrips, 0);
 }
 
 /* ---------- list ---------- */
@@ -1017,7 +1076,7 @@ function renderList(){
       + '<div class="fc">' + subTag(s) + '<small>' + firedTxt(s) + '</small></div>'
       + '<canvas class="spark" data-sp="' + esc(key) + '"></canvas>'
       + facts(s)
-      + '<div class="flags"><div class="since" data-since="' + esc(key) + '">…</div><small class="dim">' + money(s.cap) + ' · ' + money(s.turnover) + '/day</small></div></div>';
+      + '<div class="flags liq"><b class="mono turn" title="Average turnover a day, last 20 sessions">' + money(s.turnover) + '<span>/day</span></b><small class="dim" title="Market cap">' + money(s.cap) + ' cap</small></div></div>';
   }).join("") + '</div>';
   $("center").innerHTML = h;
   drawIpoIdx();
@@ -1027,14 +1086,14 @@ function renderList(){
       getPx(s.sym).then(function(P){
         var k = s.type === "ipo" ? idxOn(P, s.listed) : s.type === "bounce" ? idxOn(P, s.start) : s.firedDate ? idxOn(P, s.firedDate) : (s.daysAgo != null ? P.n - 1 - s.daysAgo : null);
         miniChart(cv, P, k, {span:s.type === "ipo" ? Math.min(250, (s.age || 100) + 5) : 100, level:s.type === "vcp" ? s.pivot : null});
-        var el = document.querySelector('[data-since="' + key + '"]'); if (!el) return;
+        return;
         if (s.type === "ipo"){ el.innerHTML = '<b class="mono ' + (s.offHigh >= -5 ? "up" : "") + '">' + pct(s.offHigh, 1) + '</b> <span class="tag">vs post-IPO high</span>'; return; }
         if (s.type === "bounce"){ el.innerHTML = '<b class="mono">' + pct(s.dist, 1) + '</b> <span class="tag">vs ' + s.ema + ' EMA</span>'; return; }
         if (s.type === "highs" && s.seg === "near"){ el.innerHTML = '<b class="mono down">' + pct(s.offAth, 1) + '</b> <span class="tag">vs ATH</span>'; return; }
         if (k == null){ el.innerHTML = '<span class="tag">Watching</span>'; return; }
         var ch = (P.c[P.n - 1] / P.c[k] - 1) * 100, good = s.type === "short" ? -ch : ch;
         el.innerHTML = '<b class="mono ' + (good >= 0 ? "up" : "down") + '">' + pct(ch, 1) + '</b> <span class="tag ' + (s.daysAgo === 0 ? "v" : good >= -3 ? "ok" : "warn") + '" title="Close today against the close on the signal day' + (s.type === "short" ? " (for a short, lower is better)" : "") + '">' + (s.daysAgo === 0 ? "New" : good >= -3 ? "Holding" : "Fading") + '</span>';
-      }).catch(function(){ var el = document.querySelector('[data-since="' + key + '"]'); if (el) el.textContent = "no prices"; });
+      }).catch(function(){});
     });
   });
 }
@@ -1130,6 +1189,7 @@ document.addEventListener("click", function(ev){
       .catch(function(e){ if (on) delete STARS[sy]; else STARS[sy] = 1; renderList(); if (S.sel) openDetail(S.sel); toast("Could not update the watchlist: " + e.message); });
     return;
   }
+  if (t.closest("[data-railtog]")){ LAY.railMin = !LAY.railMin; keepLay(); renderRail(); return; }
   var ty = t.closest("[data-type]"); if (ty){ S.type = ty.dataset.type; S.seg = (tdef(S.type).segs || [[""]])[0][0]; S.sector = ""; S.day = "all"; S.sel = null; keepView(); renderAll(); return; }
   var pr = t.closest("[data-preset]"); if (pr){ S.preset = pr.dataset.preset; keepView(); renderAll(); return; }
   var se = t.closest("[data-sector]"); if (se){ S.sector = se.dataset.sector; renderAll(); return; }
@@ -1178,6 +1238,8 @@ document.addEventListener("keydown", function(ev){
   else if (ev.key === "/"){ ev.preventDefault(); $("q").focus(); }
 });
 load();
+
+setupGrips();
 
 })();
 </script>
