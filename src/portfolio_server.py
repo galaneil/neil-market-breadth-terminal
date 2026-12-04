@@ -175,7 +175,7 @@ def _signals_data(code):
     out.update({"country": code, "classification": {k: cl[k] for k in syms if k in cl},
                 "profiles": {k: (prof.get(k) or {}).get("n") for k in syms if prof.get(k)},
                 "scanDate": log[-1]["date"] if log else None,
-                "ipoIndex": d.get("ipoIndex") or [],
+                "ipoIndex": d.get("ipoIndex") or [], "ipoHidden": d.get("ipoHidden") or {},
                 "tickerPrefix": "/docs/" + (sub + "/" if sub else "") + "tickers/"})
     _SIGNALS_CACHE[code] = (mt, out)
     return out

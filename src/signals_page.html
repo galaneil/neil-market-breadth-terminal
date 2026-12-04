@@ -863,8 +863,8 @@ function nearestPath(cv, mx, my){
 /* ---------- Signals demo: the Setups notebook layout (types, list with mini charts, docked detail) ---------- */
 var TYPES = [
   {id:"ipo", fb:"ipo", src:"ipoSignals", title:"IPOs", color:"#7c3aed", side:"long",
-   segs:[["breakout", "Breaking out"], ["vcp", "VCP"], ["cup", "Cup with handle"], ["flat", "Flat base"], ["reclaim", "Reclaim after a fall"], ["new", "Just listed"], ["other", "No setup yet"]],
-   rule:"Every NSE stock that listed in the last 4 years with a market cap of \u20b9500 Cr or more, read from its listing day. Breaking out: a new post-IPO high after a base of 15+ sessions. VCP: three or more pullbacks from the post-IPO high, each smaller, the last 12% or less, within 15% of the high and above the 50 EMA. Cup with handle: a first pullback of 15 to 40%, every later dip 15% or less, back within 15% of the high. Flat base: 40+ sessions with closes inside a 25% range, in the upper half (15+ sessions when nothing else fits). Reclaim: fell 40% or more from the post-IPO high and is back above its 200 EMA (50 EMA under 200 sessions old). Base on base is noted when a tight 15-session base came before the run into the current base."},
+   segs:[["base", "IPO base"], ["leader", "Leaders near highs"], ["breakout", "Breaking out"], ["vcp", "VCP"], ["cup", "Cup with handle"], ["flat", "Flat base"], ["reclaim", "Reclaim after a fall"], ["new", "Just listed"], ["other", "No setup yet"]],
+   rule:"Only IPOs trading ₹20 Cr or more a day (20-day average) are listed; IPOs under their 50 EMA and more than 25% off the post-IPO high are left out. IPO base: ran 30%+ from the listing low to the post-IPO high, then based 15+ sessions no deeper than 35%, now within 15% of the high and above the 50 EMA; the last 10 sessions are tight (a 15% range or less, and no more than 3/4 of the range the base began with); volume is down to 60% or less of the run's; the 20 and 50 EMAs have flattened (20 EMA moved under 5% in 10 sessions, within 6% of the 50). Leaders near highs: within 5% of the post-IPO high above a rising 20 EMA. Every NSE stock that listed in the last 4 years with a market cap of \u20b9500 Cr or more, read from its listing day. Breaking out: a new post-IPO high after a base of 15+ sessions. VCP: three or more pullbacks from the post-IPO high, each smaller, the last 12% or less, within 15% of the high and above the 50 EMA. Cup with handle: a first pullback of 15 to 40%, every later dip 15% or less, back within 15% of the high. Flat base: 40+ sessions with closes inside a 25% range, in the upper half (15+ sessions when nothing else fits). Reclaim: fell 40% or more from the post-IPO high and is back above its 200 EMA (50 EMA under 200 sessions old). Base on base is noted when a tight 15-session base came before the run into the current base."},
   {id:"highs", fb:"highs", src:"highsSignals", title:"New highs", color:"#ca8a04", side:"long",
    segs:[["ath", "All-time highs"], ["52w", "52-week highs"], ["near", "Within 20% of the ATH"]],
    rule:"All-time highs: the high of one of the last 5 sessions reached the stock's all-time high (TradingView's full history). 52-week highs: a new 52-week high in the last 5 sessions, still below the all-time high. Within 20% of the ATH: closing 0 to 20% under its all-time high, no new high this week."},
@@ -1042,7 +1042,7 @@ function facts(s){
   return '<div class="facts"><span>' + a + '</span><span>' + b + '</span></div>';
 }
 function subTag(s){
-  if (s.type === "ipo"){ var g = (tdef("ipo").segs.filter(function(x){ return x[0] === s.seg; })[0] || [0, s.seg])[1]; return '<span class="tag ' + (s.seg === "other" ? "" : s.seg === "reclaim" ? "v" : "ok") + '">' + esc(g) + (s.bob && /vcp|cup|breakout/.test(s.seg) ? " \u00b7 base on base" : "") + '</span>'; }
+  if (s.type === "ipo"){ if (s.seg === "base") return '<span class="tag ok">IPO base</span>' + (s.m && s.m.vq <= 0.25 ? ' <span class="tag">volume dried up</span>' : ""); var g = (tdef("ipo").segs.filter(function(x){ return x[0] === s.seg; })[0] || [0, s.seg])[1]; return '<span class="tag ' + (s.seg === "other" ? "" : s.seg === "reclaim" ? "v" : "ok") + '">' + esc(g) + (s.bob && /vcp|cup|breakout/.test(s.seg) ? " \u00b7 base on base" : "") + '</span>'; }
   if (s.type === "highs") return '<span class="tag ' + (s.seg === "near" ? "" : "ok") + '">' + (s.seg === "ath" ? "All-time high" : s.seg === "52w" ? "52-week high" : "Near the ATH") + '</span>';
   if (s.type === "bounce") return '<span class="tag ' + (s.seg === "at" ? "ok" : s.seg === "near" ? "v" : "") + '">' + s.ema + ' EMA, ' + (s.seg === "at" ? "at it" : s.seg === "near" ? "pulling back" : "extended") + '</span>';
   var t = s.sub || (s.type === "earn" ? (s.gap >= 3 ? "Gap up" : "Wide-range day") : s.type === "cup" ? "Cup, " + (s.emaState || "") : "");
@@ -1065,7 +1065,7 @@ function renderList(){
     + dk.map(function(d){ return '<button type="button" data-day="' + d + '"' + (S.day === d ? ' class="on"' : "") + '>' + (d === LAST ? "Today" : fdd(d)) + ' <span class="dn">' + days[d] + '</span></button>'; }).join("") + '</div>')
     + '<span class="spacer"></span><label class="dim" for="sort" style="font-size:12px">Sort</label><select id="sort">'
     + [["fresh", "Newest signal first"], ["liquid", "Most liquid"], ["day", "Best day today"], ["sector", "By sector"]].map(function(o){ return '<option value="' + o[0] + '"' + (S.sort === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></div>';
-  if (S.type === "ipo") h += ipoStrip();
+  if (S.type === "ipo") h += ipoStrip() + (D.ipoHidden && D.ipoHidden.illiquid ? '<div class="count" style="margin-top:6px">Left out: <b>' + D.ipoHidden.illiquid + '</b> IPOs trading under ₹20 Cr a day, <b>' + (D.ipoHidden.falling || 0) + '</b> under their 50 EMA and 25%+ off the high.</div>' : "");
   h += '<div class="count">' + rows.length + ' of ' + total + ' pass your filters' + (S.sector ? " in " + esc(S.sector) : "") + '. <kbd>J</kbd> <kbd>K</kbd> to move, <kbd>S</kbd> to watch, <kbd>T</kbd> to send to Setups.</div>';
   if (!rows.length) h += '<div class="empty">Nothing passes these filters. Try the Everything preset or another day.</div>';
   h += '<div class="rows">' + rows.map(function(s){
@@ -1119,6 +1119,11 @@ function drawIpoIdx(){
 /* ---------- detail ---------- */
 function find(key){ var p = key.split(":"); return ROWS[p[0]].filter(function(s){ return s.sym === p[1]; })[0]; }
 function why(s){
+  if (s.type === "ipo" && s.m && (s.seg === "base" || s.seg === "leader")){ var m = s.m;
+    return [["Listed", fds(s.listed) + " at " + fp(s.listPx)], ["Run, listing low to high", pct(m.run, 0)], ["Post-IPO high", fp(s.postHigh) + ", " + fdd(s.postHighDate)],
+      ["Base", m.base + " sessions, " + Math.abs(m.depth).toFixed(0) + "% deep"], ["Range, last 10 sessions", m.r10.toFixed(0) + "%" + (m.rbase ? " (first 10 of the base: " + m.rbase.toFixed(0) + "%)" : "")],
+      ["Volume, last 10 vs the run", Math.round(m.vq * 100) + "%"], ["20 EMA, 10-session change", pct(m.sl20, 1)], ["20 EMA vs 50 EMA", m.gap.toFixed(1) + "% apart"],
+      ["From the post-IPO high", pct(s.offHigh, 1)], ["Turnover, 20-day avg", "₹" + m.turn + " Cr"]]; }
   if (s.type === "ipo") return [["Listed", fds(s.listed) + " at " + fp(s.listPx)], ["First two weeks", pct(s.run1, 0)], ["Post-IPO high", fp(s.postHigh) + ", " + fdd(s.postHighDate)], ["Deepest fall since", pct(s.depth, 0)],
     ["Pullbacks in the base", (s.contractions || []).length ? s.contractions.map(function(x){ return Math.abs(x).toFixed(0) + "%"; }).join(" \u2192 ") : "none"], ["From the listing price", pct(s.fromList, 0)], ["From the post-IPO high", pct(s.offHigh, 1)],
     ["Base on base", s.bob ? fdd(s.bob[0]) + " \u2013 " + fdd(s.bob[1]) : "no"]];

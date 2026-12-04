@@ -2031,6 +2031,7 @@ def render_all_panels(country):
         ipo = {"rows": [], "index": []}
     sig_extra["ipoSignals"] = ipo["rows"]
     sig_extra["ipoIndex"] = ipo["index"]
+    sig_extra["ipoHidden"] = ipo.get("hidden") or {}
     sig_lists = {"breakout": breakout_signals, "earnings": earnings_signals, "cup": cup_signals,
                  "vcp": vcp_signals, "breakdown": breakdown_signals}
     if cfg.get("run_tmle"):

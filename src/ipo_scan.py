@@ -201,6 +201,56 @@ def _fetch_missing(tdir, tickers, log=print):
     return got
 
 
+MIN_TURN = 2e8          # Rs 20 Cr a day (20-day average): IPOs trading less are left off the screen
+
+
+def base_check(d, meta, turnover):
+    """Neil's IPO base (Dec 4 2026, tuned on KANOHAR): a run, then a quiet, tightening base on flat moving averages.
+
+    Returns (group, numbers). group: "illiquid" (under MIN_TURN a day), "falling" (under its 50 EMA -- the 20 under 50
+    sessions old -- and more than 25% off the post-IPO high), "leader" (within 5% of the post-IPO high above a rising
+    20 EMA), "base", or None (left to classify()). An IPO base: 30%+ from the listing low to the post-IPO high; 15+
+    sessions since that high, no deeper than 35%; within 15% of the high and above the 50 EMA; the last 10 sessions in a
+    15% range or less and no more than 3/4 of the base's first 10; volume over the last 10 sessions 60% or less of the
+    average up to the high; the 20 EMA moved under 5% in 10 sessions and sits within 6% of the 50 EMA.
+    """
+    if (turnover or 0) < MIN_TURN:
+        return "illiquid", None
+    D = d["dates"]
+    k0 = next((i for i, x in enumerate(D) if x >= meta["ipoDate"]), None)
+    if k0 is None:
+        return None, None
+    vv = d.get("volume") or []
+    keep = [i for i in range(k0, len(d["close"])) if d["close"][i] and d["high"][i] and d["low"][i]]
+    h = [d["high"][i] for i in keep]; l = [d["low"][i] for i in keep]; c = [d["close"][i] for i in keep]
+    v = [(vv[i] if i < len(vv) and vv[i] else 0) for i in keep]
+    n = len(c); N = n - 1
+    if n < 15:
+        return None, None
+    e20, e50 = ema(c, 20), ema(c, 50)
+    hi = max(range(n), key=lambda i: h[i]); H = h[hi]
+    run = (H / min(l[:hi + 1]) - 1) * 100
+    base = N - hi
+    depth = (min(l[hi:]) / H - 1) * 100
+    off = (c[N] / H - 1) * 100
+    r10 = (max(h[-10:]) / min(l[-10:]) - 1) * 100
+    rb = (max(h[hi:hi + 10]) / min(l[hi:hi + 10]) - 1) * 100 if base >= 10 else None
+    vq = (sum(v[-10:]) / 10) / max(1, sum(v[:hi + 1]) / (hi + 1))
+    sl20 = (e20[N] / e20[N - 10] - 1) * 100
+    gap = abs(e20[N] / e50[N] - 1) * 100
+    ref = e50[N] if n >= 50 else e20[N]
+    f = {"run": round(run), "base": base, "depth": round(depth, 1), "off": round(off, 1), "r10": round(r10, 1),
+         "rbase": rb and round(rb, 1), "vq": round(vq, 2), "sl20": round(sl20, 1), "gap": round(gap, 1), "turn": round((turnover or 0) / 1e7)}
+    if off >= -5 and c[N] >= e20[N] and sl20 > 0:
+        return "leader", f
+    if (run >= 30 and base >= 15 and depth >= -35 and off >= -15 and c[N] >= ref * 0.99 and r10 <= 15
+            and (rb is None or r10 <= rb * 0.75) and vq <= 0.6 and gap <= 6 and abs(sl20) <= 5):
+        return "base", f
+    if c[N] < ref and off < -25:
+        return "falling", f
+    return None, f
+
+
 def scan(country="IN", log=print):
     """{"rows": [...], "index": [[date, level, count], ...]}; empty outside India or when TradingView is unreachable."""
     if country != "IN":
@@ -212,7 +262,7 @@ def scan(country="IN", log=print):
         return {"rows": [], "index": []}
     tdir = config.ticker_dir(country)
     got = _fetch_missing(tdir, list(ipos), log)
-    rows, series = [], {}
+    rows, series, hidden = [], {}, {}
     for t, m in ipos.items():
         try:
             with open(os.path.join(tdir, t + ".json"), encoding="utf-8") as f:
@@ -233,8 +283,17 @@ def scan(country="IN", log=print):
         w = range(max(0, N - 19), N + 1)
         adr = sum((h[i] / l[i] - 1) for i in w if h[i] and l[i]) / len(w) * 100
         turn = sum((c[i] or 0) * (v[i] or 0) for i in w if i < len(v)) / len(w)
+        g, f = base_check(d, m, turn)
+        if g in ("illiquid", "falling"):
+            hidden[g] = hidden.get(g, 0) + 1
+        elif g == "leader" and r.get("seg") != "breakout":
+            r.update(seg="leader", m=f, why="%.1f%% from its post-IPO high, above a rising 20 EMA; up %d%% from the listing low" % (f["off"], f["run"]))
+        elif g == "base":
+            r.update(seg="base", m=f, why="ran %d%%, then a %d-session base %d%% deep; last 10 sessions in a %.0f%% range (base began at %.0f%%), volume %d%% of the run's"
+                     % (f["run"], f["base"], -f["depth"], f["r10"], f["rbase"] or 0, round(f["vq"] * 100)))
         brk = r.get("seg") == "breakout"
-        rows.append(dict(r, sym=t, name=m["name"], sector=m["sector"], industry=m["industry"], logoid=m["logoid"], marketCap=m["cap"],
+        if g not in ("illiquid", "falling"):
+          rows.append(dict(r, sym=t, name=m["name"], sector=m["sector"], industry=m["industry"], logoid=m["logoid"], marketCap=m["cap"],
                          ipoDate=m["ipoDate"], adr=round(adr, 2), turnover=round(turn), price=c[N],
                          chg=round((c[N] / c[N - 1] - 1) * 100, 2) if N and c[N - 1] else None,
                          daysAgo=0 if brk else None, firedDate=d["dates"][N] if brk else None))
@@ -252,4 +311,5 @@ def scan(country="IN", log=print):
         lvl *= 1 + sum(series[day]) / len(series[day])
         index.append([day, round(lvl, 2), len(series[day])])
     log(f"  ipo scan: {len(rows)} IPOs classified ({got} price files fetched from Yahoo)")
-    return {"rows": rows, "index": index[-520:]}
+    log(f"  ipo scan: left out {hidden.get('illiquid', 0)} trading under Rs 20 Cr a day, {hidden.get('falling', 0)} falling")
+    return {"rows": rows, "index": index[-520:], "hidden": hidden}
