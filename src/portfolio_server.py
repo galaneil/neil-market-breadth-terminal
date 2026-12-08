@@ -623,7 +623,7 @@ def _resolve_generated_conflicts(log=print):
     """After a stopped `git pull --rebase`: settle conflicts that are only in generated files, or abort.
     Returns True when the rebase finished, otherwise a short reason (the rebase has been aborted)."""
     def git(*args):
-        return subprocess.run(["git", *args], cwd=config.ROOT_DIR, capture_output=True, text=True, timeout=120,
+        return subprocess.run(["git", *args], cwd=config.ROOT_DIR, capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                               env={**os.environ, "GIT_EDITOR": "true"})
     try:
         rebase_dir = git("rev-parse", "--git-path", "rebase-merge").stdout.strip()
@@ -655,6 +655,45 @@ def _resolve_generated_conflicts(log=print):
         return f"conflict handling failed: {error}"
 
 
+def refresh_running():
+    """A local refresh holds Portfolio Local/refresh-running.lock (pid, country, start time) while it runs; the hub's
+    git and ticker syncs wait for it. A lock whose process is gone, or older than 4 hours, is stale."""
+    path = os.path.join(OUTPUT_DIR, "refresh-running.lock")
+    try:
+        pid, country, ts = open(path, encoding="utf-8").read().split()[:3]
+    except (OSError, ValueError):
+        return None
+    alive = True
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))      # PROCESS_QUERY_LIMITED_INFORMATION
+        code = ctypes.c_ulong()
+        alive = bool(h) and ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code)) and code.value == 259
+        if h:
+            ctypes.windll.kernel32.CloseHandle(h)
+    if not alive or time.time() - float(ts) > 4 * 3600:
+        return None
+    return country
+
+
+def _clear_stale_rebase(log=print):
+    """A rebase directory with no todo list is debris from a sync that was killed mid-way (Dec 7): git then refuses
+    every pull, and the conflict resolver used to retry git 40 times a sync. Keep its autostash and remove it."""
+    d = os.path.join(config.ROOT_DIR, ".git", "rebase-merge")
+    if not os.path.isdir(d) or os.path.exists(os.path.join(d, "git-rebase-todo")) or os.path.exists(os.path.join(d, "head-name")):
+        return False
+    try:
+        auto = open(os.path.join(d, "autostash"), encoding="utf-8").read().strip()
+        subprocess.run(["git", "stash", "store", "-m", "autostash kept when clearing a stale rebase", auto], cwd=config.ROOT_DIR,
+                       capture_output=True, text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        pass
+    import shutil
+    shutil.rmtree(d, ignore_errors=True)
+    log("  git sync: cleared a stale rebase directory (its autostash is kept in git stash)")
+    return True
+
+
 def sync_from_origin(log=print):
     """Returns {"ok": bool, "message": str} — the caller persists this so a
     blocked sync (e.g. dirty working tree) is visible in the hub UI instead of
@@ -662,10 +701,15 @@ def sync_from_origin(log=print):
     sit stale for days once: a local test run left uncommitted files in the
     way, the pull skipped every 30 minutes with nothing surfaced, and nobody
     noticed until the dates were badly behind."""
+    busy = refresh_running()
+    if busy:
+        log(f"  git sync: skipped, the {busy} refresh is running")
+        return {"ok": True, "message": f"skipped while the {busy} refresh runs"}
+    _clear_stale_rebase(log)
     try:
         result = subprocess.run(
             ["git", "pull", "--rebase", "--autostash", "origin", "main"],   # rebase: local unpushed commits must not block data updates
-            cwd=config.ROOT_DIR, capture_output=True, text=True, timeout=120)
+            cwd=config.ROOT_DIR, capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if result.returncode == 0:
             msg = result.stdout.strip() or "already up to date"
             log(f"  git sync: {msg}")
@@ -703,6 +747,9 @@ def _save_sync_state(state):
 
 
 def sync_tickers_from_ghpages(log=print):
+    if refresh_running():
+        log("  ticker sync: skipped, a refresh is running")
+        return
     # Despite the name (kept for the sync_state.json key and log lines
     # already written), this pulls from data-tickers, not gh-pages -- see
     # daily-us.yml for why: gh-pages is published by a disconnected workflow

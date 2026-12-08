@@ -79,7 +79,25 @@ def log(msg):
 
 def run(cmd, **kw):
     kw.setdefault("cwd", ROOT)
+    # no console window per git call (the scheduled task runs under pythonw)
+    kw.setdefault("creationflags", getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+# While a refresh runs, the hub's 30-minute git sync must keep its hands off the repo: on Dec 4 a sync mid-run made
+# India's pipeline fail writing data/in, and on Dec 7 one left a half-finished rebase that jammed every later pull.
+LOCK = os.path.join(LOG_DIR, "refresh-running.lock")
+
+
+def take_lock(country):
+    import atexit
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(LOCK, "w", encoding="utf-8") as f:
+            f.write(f"{os.getpid()} {country} {time.time():.0f}\n")
+        atexit.register(lambda: os.path.exists(LOCK) and os.remove(LOCK))
+    except OSError:
+        pass
 
 
 def git(*args):
@@ -182,6 +200,7 @@ def main():
         # keep the laptop from idling to sleep mid-run (Dec 3's runs died when it slept); released when this process exits
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    take_lock(country)
     data_subdir = "data/us/" if country == "US" else "data/in/"
 
     log(f"{country}: starting pipeline")
