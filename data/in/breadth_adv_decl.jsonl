@@ -1553,7 +1553,7 @@
 {"date":"2026-04-28","advancers":374,"decliners":556,"net":-182}
 {"date":"2026-04-29","advancers":457,"decliners":474,"net":-17}
 {"date":"2026-04-30","advancers":278,"decliners":653,"net":-375}
-{"date":"2026-05-01","advancers":117,"decliners":3,"net":114}
+{"date":"2026-05-01","advancers":118,"decliners":2,"net":116}
 {"date":"2026-05-04","advancers":516,"decliners":253,"net":263}
 {"date":"2026-05-05","advancers":423,"decliners":507,"net":-84}
 {"date":"2026-05-06","advancers":735,"decliners":196,"net":539}
@@ -1593,7 +1593,7 @@
 {"date":"2026-06-23","advancers":250,"decliners":688,"net":-438}
 {"date":"2026-06-24","advancers":483,"decliners":455,"net":28}
 {"date":"2026-06-25","advancers":315,"decliners":623,"net":-308}
-{"date":"2026-06-26","advancers":132,"decliners":2,"net":130}
+{"date":"2026-06-26","advancers":132,"decliners":3,"net":129}
 {"date":"2026-06-29","advancers":337,"decliners":588,"net":-251}
 {"date":"2026-06-30","advancers":566,"decliners":372,"net":194}
 {"date":"2026-07-01","advancers":521,"decliners":414,"net":107}
@@ -1711,3 +1711,4 @@
 {"date":"2026-12-09","advancers":441,"decliners":540,"net":-99}
 {"date":"2026-12-10","advancers":300,"decliners":682,"net":-382}
 {"date":"2026-12-11","advancers":447,"decliners":535,"net":-88}
+{"date":"2026-12-14","advancers":399,"decliners":585,"net":-186}
