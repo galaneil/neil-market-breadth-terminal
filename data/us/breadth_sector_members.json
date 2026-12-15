@@ -7,10 +7,10 @@
  "Distribution Services": 30,
  "Electronic Technology": 125,
  "Energy Minerals": 40,
- "Finance": 345,
+ "Finance": 344,
  "Health Services": 32,
  "Health Technology": 103,
- "Industrial Services": 47,
+ "Industrial Services": 48,
  "Miscellaneous": 2,
  "Non-Energy Minerals": 29,
  "Process Industries": 62,
@@ -18,5 +18,5 @@
  "Retail Trade": 66,
  "Technology Services": 135,
  "Transportation": 44,
- "Utilities": 57
+ "Utilities": 56
 }
