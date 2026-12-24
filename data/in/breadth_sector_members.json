@@ -1,5 +1,5 @@
 {
- "Commercial Services": 25,
+ "Commercial Services": 26,
  "Communications": 8,
  "Consumer Durables": 46,
  "Consumer Non-Durables": 49,
@@ -9,14 +9,14 @@
  "Energy Minerals": 14,
  "Finance": 168,
  "Health Services": 23,
- "Health Technology": 78,
- "Industrial Services": 28,
+ "Health Technology": 77,
+ "Industrial Services": 29,
  "Miscellaneous": 8,
  "Non-Energy Minerals": 68,
- "Process Industries": 111,
- "Producer Manufacturing": 157,
+ "Process Industries": 109,
+ "Producer Manufacturing": 159,
  "Retail Trade": 32,
  "Technology Services": 59,
- "Transportation": 18,
+ "Transportation": 17,
  "Utilities": 32
 }
